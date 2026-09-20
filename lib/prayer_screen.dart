@@ -264,6 +264,8 @@ class _PrayerScreenState extends State<PrayerScreen> {
                         _buildMenuButton(Icons.access_time_filled, "اوقات شرعی",
                             () => widget.onTabChange(6),
                             isActive: true),
+                        _buildMenuButton(Icons.local_hospital, "امکانات",
+                            () => widget.onTabChange(7)),
                       ],
                     ),
                   ),

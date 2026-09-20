@@ -1,3 +1,7 @@
+// ignore_for_file: curly_braces_in_flow_control_structures, prefer_const_declarations
+
+import 'dart:async';
+import 'dart:io'; // اضافه شده برای تشخیص نسخه اندروید
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:hospital_tv_app/educational_screen.dart' show EducationalScreen;
@@ -13,12 +17,13 @@ import 'package:just_audio/just_audio.dart';
 import 'package:hospital_tv_app/tv_screen.dart';
 import 'package:hospital_tv_app/movies_screen.dart';
 import 'package:hospital_tv_app/music_screen.dart';
+import 'package:hospital_tv_app/facilities_screen.dart';
+import 'package:hospital_tv_app/update_service.dart';
 
 const String databaseUrl = 'http://172.30.16.49/db.json';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -31,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final AudioPlayer _audioPlayer;
   late final ConcatenatingAudioSource _playlist;
   late final List<Widget> _pages;
+  Timer? _updateCheckTimer;
 
   @override
   void initState() {
@@ -39,37 +45,41 @@ class _HomeScreenState extends State<HomeScreen> {
     _audioPlayer = AudioPlayer();
     _playlist = ConcatenatingAudioSource(children: []);
 
+    // بررسی بروزرسانی: یک بار موقع باز شدن برنامه و سپس هر ۳ ساعت
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      UpdateService.checkForUpdate(context: context);
+    });
+    _updateCheckTimer = Timer.periodic(const Duration(hours: 3), (_) {
+      UpdateService.checkForUpdate(context: context);
+    });
+
     _pages = <Widget>[
       const HomePageContent(),
-
-      // صفحه تلویزیون با قابلیت تغییر تب
       TvScreen(
         onTabChange: (index) => _changeTab(index),
       ),
-
-      // صفحه فیلم با قابلیت تغییر تب
       MoviesScreen(
         onTabChange: (index) => _changeTab(index),
       ),
       EducationalScreen(
         onTabChange: (index) => _changeTab(index),
       ),
-
-      // صفحه موزیک با قابلیت تغییر تب
       MusicScreen(
         audioPlayer: _audioPlayer,
         playlist: _playlist,
         onTabChange: (index) => _changeTab(index),
       ),
-
-           IntroductionScreen(
+      IntroductionScreen(
         onTabChange: (index) => _changeTab(index),
       ),
-                 PrayerScreen(
+      PrayerScreen(
         onTabChange: (index) => _changeTab(index),
-      )
+      ),
+      FacilitiesScreen(
+        onTabChange: (index) => _changeTab(index),
+      ),
     ];
-
+    
     _fetchTickerData();
   }
 
@@ -82,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _updateCheckTimer?.cancel();
     _audioPlayer.dispose();
     super.dispose();
   }
@@ -91,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final response = await http
           .get(Uri.parse(databaseUrl))
           .timeout(const Duration(seconds: 5));
+          
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         if (data['tickerText'] != null) {
@@ -129,7 +141,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
           // --- لایه ۳: منوی شیشه‌ای پایین (فقط در صفحه خانه) ---
-
           if (_selectedIndex == 0)
             Positioned(
               bottom: 0,
@@ -147,8 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
       height: 40,
       color: Colors.black.withOpacity(0.6),
       child: Marquee(
-        text: _tickerText!,
-        style: const TextStyle(
+        text: _tickerText!,style: const TextStyle(
           color: Colors.white,
           fontSize: 18,
           fontWeight: FontWeight.bold,
@@ -156,11 +166,13 @@ class _HomeScreenState extends State<HomeScreen> {
         scrollAxis: Axis.horizontal,
         crossAxisAlignment: CrossAxisAlignment.center,
         blankSpace: 20.0,
-        velocity: 50.0,
+        velocity: -50.0,
         pauseAfterRound: const Duration(seconds: 2),
         startPadding: 10.0,
-        fadingEdgeStartFraction: 0.1,
-        fadingEdgeEndFraction: 0.1,
+        accelerationDuration: const Duration(seconds: 1),
+        accelerationCurve: Curves.linear,
+        decelerationDuration: const Duration(milliseconds: 500),
+        decelerationCurve: Curves.easeOut,
       ),
     );
   }
@@ -171,8 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
         topLeft: Radius.circular(25),
         topRight: Radius.circular(25),
       ),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 5.0),
+      // --- استفاده از ویجت هوشمند جایگزین BackdropFilter ---
+      child: AdaptiveGlass(
+        blurAmount: 10.0,
         child: Container(
           height: 100,
           decoration: BoxDecoration(
@@ -217,7 +230,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     selectedIcon: Icons.info,
                     label: 'معرفی بیمارستان',
                     index: 5),
-                    _buildBottomBarItem(icon: Icons.access_time, selectedIcon: Icons.access_time_filled, label: 'اوقات شرعی', index: 6),
+                _buildBottomBarItem(
+                    icon: Icons.access_time,
+                    selectedIcon: Icons.access_time_filled,
+                    label: 'اوقات شرعی',
+                    index: 6),
+                _buildBottomBarItem(
+                    icon: Icons.local_hospital_outlined,
+                    selectedIcon: Icons.local_hospital,
+                    label: 'امکانات',
+                    index: 7),
               ],
             ),
           ),
@@ -241,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final Color color = isSelected ? selectedColor : unselectedColor;
     final Color focusHighlight =
         Theme.of(context).primaryColor.withOpacity(0.3);
-
+        
     return FocusableActionDetector(
       autofocus: autofocus,
       onFocusChange: (bool hasFocus) {
@@ -307,7 +329,7 @@ class _HomePageContentState extends State<HomePageContent> {
   late final Player _player;
   late final VideoController _videoController;
   String? _backgroundVideoUrl;
-
+  
   @override
   void initState() {
     super.initState();
@@ -317,10 +339,11 @@ class _HomePageContentState extends State<HomePageContent> {
   }
 
   Future<void> _fetchHomeVideoUrl() async {
-    try {
+    try { 
       final response = await http
           .get(Uri.parse(databaseUrl))
           .timeout(const Duration(seconds: 5));
+          
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         final videoUrl = data['homeBackgroundVideoUrl'] as String;
@@ -354,7 +377,7 @@ class _HomePageContentState extends State<HomePageContent> {
       return const Center(
           child: Text('خطا در بارگذاری ویدئو',
               style: TextStyle(color: Colors.red)));
-
+              
     return Video(
       controller: _videoController,
       fit: BoxFit.cover,
@@ -366,11 +389,56 @@ class _HomePageContentState extends State<HomePageContent> {
 class PlaceholderPage extends StatelessWidget {
   final String title;
   const PlaceholderPage({super.key, required this.title});
-
+  
   @override
   Widget build(BuildContext context) {
     return Center(
+      
       child: Text(title, style: Theme.of(context).textTheme.headlineLarge),
+    );
+  }
+}
+
+// --- کلاس هوشمند برای تشخیص سخت‌افزار ---
+class AdaptiveGlass extends StatelessWidget {
+  final Widget child;
+  final double blurAmount;
+
+  const AdaptiveGlass({
+    super.key, 
+    required this.child, 
+    this.blurAmount = 10.0,
+  });
+
+  bool _isWeakDevice() {
+    if (Platform.isAndroid) {
+      final osVersion = Platform.operatingSystemVersion;
+      // بررسی می‌کنیم که اگر نسخه اندروید 9 یا پایین‌تر بود، دستگاه را ضعیف در نظر بگیرد
+      if (osVersion.contains("API 28") || 
+          osVersion.contains("API 27") || 
+          osVersion.contains("API 26") || 
+          osVersion.contains("API 25") || 
+          osVersion.contains("API 24")) { 
+        return true;
+      }
+    }
+    return false; 
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isWeakDevice()) {
+      //برای اندرویدباکس‌های قدیمی: یک رنگ تیره شفاف به جای افکت بلور تا گرافیک کرش نکند
+      return Container(
+        color: Colors.black.withOpacity(0.8), 
+        child: child,
+      );
+    }
+
+    // برای دستگاه‌های جدید: افکت بلور (Glassmorphism) اصلی اجرا می‌شود
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: blurAmount, sigmaY: blurAmount / 2),
+      child: child,
     );
   }
 }

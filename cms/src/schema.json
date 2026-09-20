@@ -1,0 +1,86 @@
+{
+  "sections": {
+    "movies": {
+      "label": "فیلم و انیمیشن", "has_id": true, "thumb": "coverUrl", "main": "title", "default_category": "فیلم سینمایی",
+      "fields": [
+        {"key": "title", "label": "عنوان", "type": "text"},
+        {"key": "category", "label": "دسته‌بندی", "type": "select", "options": ["فیلم سینمایی", "انیمیشن"]},
+        {"key": "coverUrl", "label": "کاور", "type": "image", "dir": "background"},
+        {"key": "videoUrl", "label": "ویدیو", "type": "video", "dir": "movie", "dir_by_category": {"انیمیشن": "animation"}}
+      ]
+    },
+    "educational_movies": {
+      "label": "آموزشی", "has_id": true, "thumb": "coverUrl", "main": "title", "default_category": "فیلم اموزشی",
+      "fields": [
+        {"key": "title", "label": "عنوان", "type": "text"},
+        {"key": "category", "label": "دسته‌بندی", "type": "category"},
+        {"key": "coverUrl", "label": "کاور", "type": "image", "dir": "background"},
+        {"key": "videoUrl", "label": "ویدیو", "type": "video", "dir": "ed"}
+      ]
+    },
+    "introduction_videos": {
+      "label": "معرفی", "has_id": true, "thumb": "coverUrl", "main": "title", "default_category": "معرفی",
+      "fields": [
+        {"key": "title", "label": "عنوان", "type": "text"},
+        {"key": "category", "label": "دسته‌بندی", "type": "category"},
+        {"key": "coverUrl", "label": "کاور", "type": "image", "dir": "background"},
+        {"key": "videoUrl", "label": "ویدیو", "type": "video", "dir": "about"}
+      ]
+    },
+    "music": {
+      "label": "موزیک", "has_id": true, "thumb": "coverUrl", "main": "title",
+      "fields": [
+        {"key": "title", "label": "عنوان", "type": "text"},
+        {"key": "artist", "label": "خواننده", "type": "text"},
+        {"key": "coverUrl", "label": "کاور", "type": "image", "dir": "background"},
+        {"key": "audioUrl", "label": "فایل صوتی", "type": "audio", "dir": "music/panel"}
+      ]
+    },
+    "channels": {
+      "label": "شبکه‌های تلویزیون", "has_id": false, "thumb": "iconPath", "main": "name",
+      "fields": [
+        {"key": "name", "label": "نام شبکه", "type": "text"},
+        {"key": "iconPath", "label": "لوگو", "type": "image", "dir": "background"},
+        {"key": "streamUrl", "label": "آدرس استریم", "type": "text"}
+      ]
+    },
+    "facilities_list": {
+      "label": "خدمات و امکانات", "has_id": false, "thumb": "image_url", "main": "title",
+      "fields": [
+        {"key": "title", "label": "عنوان", "type": "text"},
+        {"key": "image_url", "label": "تصویر", "type": "image", "dir": "background"}
+      ]
+    },
+    "food_menu": {
+      "label": "منوی غذا", "has_id": false, "thumb": "menu_image_url", "main": "day_name",
+      "fields": [
+        {"key": "day_name", "label": "روز", "type": "text"},
+        {"key": "menu_image_url", "label": "تصویر منو", "type": "image", "dir": "background/menu"}
+      ]
+    }
+  },
+  "settings": [
+    {"key": "homeBackgroundVideoUrl", "label": "ویدیوی پس‌زمینه صفحه اصلی", "type": "video", "dir": "root"},
+    {"key": "moviesHeroImageUrl", "label": "تصویر اصلی فیلم‌ها", "type": "image", "dir": "background"},
+    {"key": "moviesBannerUrl", "label": "بنر فیلم‌ها", "type": "image", "dir": "background"},
+    {"key": "musicBannerUrl", "label": "بنر موزیک", "type": "image", "dir": "background"},
+    {"key": "educationalBannerUrl", "label": "بنر آموزشی", "type": "image", "dir": "background"},
+    {"key": "introductionBannerUrl", "label": "بنر معرفی", "type": "image", "dir": "background"},
+    {"key": "facilitiesBannerUrl", "label": "بنر امکانات", "type": "image", "dir": "background"},
+    {"key": "tickerText", "label": "متن نوار خبری (بخش‌ها را با __ جدا کنید)", "type": "textarea"},
+    {"key": "introductionText", "label": "متن معرفی", "type": "textarea"},
+    {"key": "facilitiesText", "label": "متن امکانات", "type": "textarea"}
+  ],
+  "prayer": [
+    {"key": "city_name", "label": "شهر", "type": "text"},
+    {"key": "latitude", "label": "عرض جغرافیایی", "type": "number"},
+    {"key": "longitude", "label": "طول جغرافیایی", "type": "number"},
+    {"key": "backgroundUrl", "label": "تصویر پس‌زمینه اذان", "type": "image", "dir": "background"}
+  ],
+  "upload_dirs": ["root", "background", "background/menu", "movie", "animation", "ed", "about", "music/panel"],
+  "upload_kinds": {
+    "video": [".mp4", ".m4v", ".webm", ".mov", ".mkv"],
+    "image": [".png", ".jpg", ".jpeg", ".webp", ".gif"],
+    "audio": [".mp3", ".m4a", ".aac", ".ogg", ".wav"]
+  }
+}

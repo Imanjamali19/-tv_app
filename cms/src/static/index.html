@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت محتوا</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --text:#1c2733; --muted:#6b7a89; --line:#e2e8ee; --accent:#0b7a75; --accent-ink:#fff; --danger:#c0392b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12181f; --card:#1b232c; --text:#e6ecf1; --muted:#8a98a6; --line:#2a3541; --accent:#2fb8b0; --accent-ink:#06211f; --danger:#ef6a5b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Tahoma,"Segoe UI",sans-serif; font-size:15px; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  .hidden { display:none !important; }
+  .login { max-width:340px; margin:12vh auto; padding:24px 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; }
+  h1 { font-size:20px; margin:0 0 16px; }
+  label { display:block; margin:12px 0 4px; color:var(--muted); font-size:13px; }
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; background:var(--bg); }
+  textarea { min-height:110px; resize:vertical; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  button { padding:8px 14px; border:1px solid var(--line); border-radius:7px; background:var(--card); cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  button.danger { color:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  .layout { display:flex; min-height:100vh; }
+  nav { width:210px; flex-shrink:0; background:var(--card); border-inline-end:1px solid var(--line); padding:14px 10px; position:sticky; top:0; height:100vh; overflow:auto; }
+  nav h2 { font-size:16px; margin:4px 8px 14px; }
+  nav button { display:block; width:100%; text-align:start; border:0; background:none; padding:10px; border-radius:7px; }
+  nav button.active { background:var(--accent); color:var(--accent-ink); }
+  nav .sep { border-top:1px solid var(--line); margin:10px 0; }
+  main { flex:1; padding:20px; min-width:0; }
+  .bar { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .bar h1 { margin:0; flex:1; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { padding:8px 10px; text-align:start; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:normal; font-size:13px; }
+  td.thumb img { width:56px; height:38px; object-fit:cover; border-radius:5px; background:var(--line); display:block; }
+  td.actions { white-space:nowrap; text-align:end; }
+  td.actions button { padding:5px 9px; }
+  .muted { color:var(--muted); }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal { width:100%; max-width:520px; max-height:92vh; overflow:auto; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row input[type=text] { flex:1; direction:ltr; text-align:left; }
+  .progress { height:6px; background:var(--line); border-radius:3px; margin-top:6px; overflow:hidden; }
+  .progress i { display:block; height:100%; width:0; background:var(--accent); }
+  .preview { max-height:90px; margin-top:6px; border-radius:6px; }
+  .err { color:var(--danger); min-height:1.2em; margin-top:10px; }
+  .toast { position:fixed; bottom:18px; inset-inline-start:18px; background:var(--accent); color:var(--accent-ink); padding:10px 16px; border-radius:8px; z-index:20; }
+  @media (max-width:720px) {
+    .layout { flex-direction:column; }
+    nav { width:auto; height:auto; position:static; display:flex; flex-wrap:wrap; gap:4px; border-inline-end:0; border-bottom:1px solid var(--line); }
+    nav h2, nav .sep { display:none; }
+    nav button { width:auto; }
+    main { padding:12px; }
+    th:nth-child(3), td:nth-child(3) { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <div class="card">
+    <h1 id="loginTitle">ورود به پنل مدیریت</h1>
+    <label>نام کاربری</label><input id="lUser" autocomplete="username">
+    <label>رمز عبور</label><input id="lPass" type="password" autocomplete="current-password">
+    <div class="err" id="lErr"></div>
+    <button class="primary" id="lBtn" style="width:100%;margin-top:6px">ورود</button>
+  </div>
+</div>
+
+<div id="app" class="layout hidden">
+  <nav>
+    <h2>مدیریت محتوا</h2>
+    <div id="navSections"></div>
+    <div class="sep"></div>
+    <button data-view="settings">تنظیمات و بنرها</button>
+    <button data-view="password">تغییر رمز</button>
+    <button id="logout">خروج</button>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let schema = null, view = null, items = [];
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401 && url !== '/api/login') { boot(); }
+    throw new Error(data.detail || 'خطا در ارتباط با سرور');
+  }
+  return data;
+}
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2200); }
+
+// ---------- auth
+let needsSetup = false;
+async function boot() {
+  const me = await api('GET', '/api/me');
+  needsSetup = me.needs_setup;
+  if (!me.user) {
+    $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
+    $('#loginTitle').textContent = needsSetup ? 'ساخت حساب مدیر (اولین بار)' : 'ورود به پنل مدیریت';
+    $('#lBtn').textContent = needsSetup ? 'ساخت حساب' : 'ورود';
+    return;
+  }
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  schema = await api('GET', '/api/schema');
+  $('#navSections').innerHTML = Object.entries(schema.sections).map(([k, s]) => `<button data-view="${k}">${esc(s.label)}</button>`).join('');
+  show(view || Object.keys(schema.sections)[0]);
+}
+$('#lBtn').onclick = async () => {
+  try {
+    await api('POST', needsSetup ? '/api/setup' : '/api/login', { username: $('#lUser').value, password: $('#lPass').value });
+    $('#lPass').value = ''; $('#lErr').textContent = ''; boot();
+  } catch (e) { $('#lErr').textContent = e.message; }
+};
+$('#lPass').onkeydown = e => { if (e.key === 'Enter') $('#lBtn').click(); };
+$('#logout').onclick = async () => { await api('POST', '/api/logout'); view = null; boot(); };
+document.addEventListener('click', e => { const b = e.target.closest('nav button[data-view]'); if (b) show(b.dataset.view); });
+
+function show(v) {
+  view = v;
+  document.querySelectorAll('nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  if (v === 'settings') return renderSettings();
+  if (v === 'password') return renderPassword();
+  renderSection(v);
+}
+
+// ---------- upload (chunked)
+function rid() { return Array.from({length: 24}, () => Math.floor(Math.random() * 36).toString(36)).join(''); }
+async function uploadFile(file, dir, kind, onProgress) {
+  const CH = 8 * 1024 * 1024, total = Math.max(1, Math.ceil(file.size / CH)), id = rid();
+  let result;
+  for (let i = 0; i < total; i++) {
+    const q = new URLSearchParams({ upload_id: id, index: i, total, filename: file.name, dir, kind });
+    const r = await fetch('/api/upload?' + q, { method: 'POST', body: file.slice(i * CH, (i + 1) * CH) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.detail || 'آپلود ناموفق بود');
+    onProgress((i + 1) / total);
+    result = data;
+  }
+  return result.url;
+}
+
+// ---------- form fields
+function fieldHtml(f, value, extra = '') {
+  const v = esc(value);
+  const lab = `<label>${esc(f.label)}</label>`;
+  if (f.type === 'textarea') return `${lab}<textarea data-key="${f.key}">${v}</textarea>`;
+  if (f.type === 'number') return `${lab}<input data-key="${f.key}" type="text" inputmode="decimal" value="${v}" style="direction:ltr;text-align:left">`;
+  if (f.type === 'category') return `${lab}<input data-key="${f.key}" list="cats" value="${v}">`;
+  if (f.type === 'select') return `${lab}<select data-key="${f.key}">${f.options.map(o =>
+    `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (['image', 'video', 'audio'].includes(f.type)) {
+    const accept = { image: 'image/*', video: 'video/*', audio: 'audio/*' }[f.type];
+    return `${lab}<div class="row"><input type="text" data-key="${f.key}" value="${v}" placeholder="آدرس یا آپلود فایل">
+      <button type="button" data-upload="${f.key}">آپلود</button><input type="file" accept="${accept}" class="hidden" data-file="${f.key}"></div>
+      <div class="progress hidden" data-prog="${f.key}"><i></i></div>
+      ${f.type === 'image' ? `<img class="preview ${value ? '' : 'hidden'}" data-prev="${f.key}" src="${v}">` : ''}`;
+  }
+  return `${lab}<input data-key="${f.key}" value="${v}" ${f.key.toLowerCase().includes('url') ? 'style="direction:ltr;text-align:left"' : ''}>`;
+}
+
+function bindUploads(root, fields, getCategory) {
+  fields.filter(f => ['image', 'video', 'audio'].includes(f.type)).forEach(f => {
+    const btn = $(`[data-upload="${f.key}"]`, root), file = $(`[data-file="${f.key}"]`, root);
+    const text = $(`[data-key="${f.key}"]`, root), prog = $(`[data-prog="${f.key}"]`, root), prev = $(`[data-prev="${f.key}"]`, root);
+    btn.onclick = () => file.click();
+    text.oninput = () => { if (prev) { prev.src = text.value; prev.classList.toggle('hidden', !text.value); } };
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      let dir = f.dir;
+      const cat = getCategory && getCategory();
+      if (f.dir_by_category && f.dir_by_category[cat]) dir = f.dir_by_category[cat];
+      btn.disabled = true; prog.classList.remove('hidden');
+      try {
+        text.value = await uploadFile(file.files[0], dir, f.type, p => $('i', prog).style.width = (p * 100) + '%');
+        text.oninput(); toast('آپلود شد');
+      } catch (e) { alert(e.message); }
+      btn.disabled = false; prog.classList.add('hidden'); file.value = '';
+    };
+  });
+}
+
+// ---------- sections
+async function renderSection(key) {
+  const spec = schema.sections[key];
+  items = await api('GET', `/api/items/${key}`);
+  const cats = [...new Set(items.map(i => i.data.category).filter(Boolean))];
+  const heads = spec.fields.filter(f => f.type === 'text' || f.type === 'category' || f.type === 'select').slice(0, 2);
+  $('#main').innerHTML = `
+    <div class="bar"><h1>${esc(spec.label)} <span class="muted" style="font-size:14px">(${items.length})</span></h1>
+      <button class="primary" id="add">+ افزودن</button></div>
+    <datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <table><thead><tr><th></th>${heads.map(h => `<th>${esc(h.label)}</th>`).join('')}<th></th></tr></thead>
+    <tbody>${items.map((it, i) => `<tr>
+      <td class="thumb">${it.data[spec.thumb] ? `<img loading="lazy" src="${esc(it.data[spec.thumb])}" alt="">` : ''}</td>
+      ${heads.map(h => `<td>${esc(it.data[h.key])}</td>`).join('')}
+      <td class="actions">
+        <button data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} title="بالا">↑</button>
+        <button data-mv="${i}:1" ${i === items.length - 1 ? 'disabled' : ''} title="پایین">↓</button>
+        <button data-edit="${i}">ویرایش</button>
+        <button class="danger" data-del="${i}">حذف</button></td></tr>`).join('')}
+    </tbody></table>${items.length ? '' : '<p class="muted">موردی ثبت نشده است.</p>'}`;
+  $('#add').onclick = () => editItem(key, null);
+  $('#main').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) editItem(key, items[+b.dataset.edit]);
+    if (b.dataset.del) {
+      const it = items[+b.dataset.del];
+      if (confirm(`«${it.data[spec.main] || 'این مورد'}» حذف شود؟ (فایل روی سرور پاک نمی‌شود)`)) {
+        await api('DELETE', `/api/items/${key}/${it.rid}`); toast('حذف شد'); renderSection(key);
+      }
+    }
+    if (b.dataset.mv) {
+      const [i, d] = b.dataset.mv.split(':').map(Number), j = i + d, order = items.map(x => x.rid);
+      [order[i], order[j]] = [order[j], order[i]];
+      await api('POST', `/api/items/${key}/reorder`, { order }); renderSection(key);
+    }
+  };
+}
+
+function editItem(key, item) {
+  const spec = schema.sections[key], d = item ? item.data : {};
+  if (!item && spec.default_category) d.category = spec.default_category;
+  const ov = document.createElement('div'); ov.className = 'overlay';
+  ov.innerHTML = `<div class="card modal"><h1>${item ? 'ویرایش' : 'افزودن'} — ${esc(spec.label)}</h1>
+    ${spec.fields.map(f => fieldHtml(f, d[f.key])).join('')}
+    <div class="err"></div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="save">ذخیره</button><button id="cancel">انصراف</button></div></div>`;
+  document.body.append(ov);
+  bindUploads(ov, spec.fields, () => $('[data-key="category"]', ov)?.value);
+  $('#cancel', ov).onclick = () => ov.remove();
+  $('#save', ov).onclick = async () => {
+    const body = {};
+    ov.querySelectorAll('[data-key]').forEach(el => body[el.dataset.key] = el.value);
+    try {
+      if (item) await api('PUT', `/api/items/${key}/${item.rid}`, body); else await api('POST', `/api/items/${key}`, body);
+      ov.remove(); toast('ذخیره شد'); renderSection(key);
+    } catch (e) { $('.err', ov).textContent = e.message; }
+  };
+}
+
+// ---------- settings
+async function renderSettings() {
+  const s = await api('GET', '/api/settings'), p = s.prayer_config || {};
+  $('#main').innerHTML = `<div class="bar"><h1>تنظیمات و بنرها</h1></div><div class="card" style="max-width:640px" id="sf">
+    ${schema.settings.map(f => fieldHtml(f, s[f.key])).join('')}
+    <h1 style="margin-top:26px;font-size:17px">اذان</h1><div id="pf">${schema.prayer.map(f => fieldHtml(f, p[f.key])).join('')}</div>
+    <div class="err"></div><button class="primary" id="saveS" style="margin-top:14px">ذخیره</button></div>`;
+  bindUploads($('#sf'), [...schema.settings, ...schema.prayer]);
+  $('#saveS').onclick = async () => {
+    const body = { prayer_config: {} };
+    $('#sf').querySelectorAll('[data-key]').forEach(el => {
+      (el.closest('#pf') ? body.prayer_config : body)[el.dataset.key] = el.value;
+    });
+    try { await api('PUT', '/api/settings', body); toast('ذخیره شد'); } catch (e) { $('#sf .err').textContent = e.message; }
+  };
+}
+
+function renderPassword() {
+  $('#main').innerHTML = `<div class="bar"><h1>تغییر رمز</h1></div><div class="card" style="max-width:340px">
+    <label>رمز فعلی</label><input id="pOld" type="password">
+    <label>رمز جدید</label><input id="pNew" type="password"><div class="err"></div>
+    <button class="primary" id="pSave" style="margin-top:8px">تغییر رمز</button></div>`;
+  $('#pSave').onclick = async () => {
+    try { await api('POST', '/api/password', { old: $('#pOld').value, new: $('#pNew').value }); toast('رمز تغییر کرد'); show('settings'); }
+    catch (e) { $('.err').textContent = e.message; }
+  };
+}
+
+boot();
+</script>
+</body>
+</html>

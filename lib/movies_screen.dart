@@ -120,10 +120,14 @@ class _MoviesScreenState extends State<MoviesScreen> {
                           Icons.tv, "تلویزیون", () => widget.onTabChange(1)),
                       _buildMenuButton(Icons.music_note, "موزیک",
                           () => widget.onTabChange(4)),
-                      _buildMenuButton(Icons.school, "آموزش", () => widget.onTabChange(3)),
-                      _buildMenuButton(Icons.info, "معرفی بیمارسان", () => widget.onTabChange(5)),
-                      _buildMenuButton(Icons.access_time, "اوقات شرعی", () => widget.onTabChange(6)),
-                          
+                      _buildMenuButton(
+                          Icons.school, "آموزش", () => widget.onTabChange(3)),
+                      _buildMenuButton(Icons.info, "معرفی بیمارستان",
+                          () => widget.onTabChange(5)),
+                      _buildMenuButton(Icons.access_time, "اوقات شرعی",
+                          () => widget.onTabChange(6)),
+                      _buildMenuButton(Icons.local_hospital, "امکانات",
+                          () => widget.onTabChange(7)),
                     ],
                   ),
                 ),
@@ -254,7 +258,19 @@ class _MovieGridItemState extends State<MovieGridItem> {
       onTap: () => _openVideoPlayer(context),
       child: FocusableActionDetector(
         autofocus: widget.autofocus,
-        onFocusChange: (f) => setState(() => _isFocused = f),
+        onFocusChange: (f) {
+          setState(() => _isFocused = f);
+          if (f) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) {
+                Scrollable.ensureVisible(context,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeInOut,
+                    alignment: 0.5);
+              }
+            });
+          }
+        },
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
             _openVideoPlayer(context);

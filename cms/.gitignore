@@ -1,0 +1,5 @@
+data/
+webroot/
+src/bin/
+src/obj/
+publish/

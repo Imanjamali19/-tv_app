@@ -1,21 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:hospital_tv_app/splash_screen.dart';
-// ⚠️ [جدید] ایمپورت media_kit
 import 'package:media_kit/media_kit.dart';
+
 void main() {
-WidgetsFlutterBinding.ensureInitialized();
-  
-  // ⚠️ [اصلاح شد]
-  // این تابع هیچ پارامتری نمی‌گیرد
+  WidgetsFlutterBinding.ensureInitialized();
+
   MediaKit.ensureInitialized();
   runApp(const MyApp());
 }
 
-// تعریف رنگ‌های سفارشی شما
 const Color primaryColor = Color(0xFF21BCFF); // آبی
 const Color secondaryColor = Color(0xFF31D492); // سبزآbi
-const Color darkBgColor =
-    Color(0xFF0D47A1); // رنگ پس‌زمینه تیره برای منوی پایین
+const Color darkBgColor = Color(0xFF0D47A1);
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});

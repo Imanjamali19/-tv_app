@@ -35,6 +35,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     // ۱. ساخت پلیر (بدون هیچ تنظیمات پیچیده‌ای)
     _player = Player();
     
+    // 👇👇 این همان خط جادویی برای تکرار بی‌نهایت (Loop) است 👇👇
+    _player.setPlaylistMode(PlaylistMode.single);
+    
     // ۲. ساخت کنترلر ویدئو
     _videoController = VideoController(_player);
     

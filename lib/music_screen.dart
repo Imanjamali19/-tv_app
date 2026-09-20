@@ -28,7 +28,7 @@ class _MusicScreenState extends State<MusicScreen> {
   
   // ارتفاع نوار پلیر کمی بیشتر شد تا نام آهنگ جا شود
   final double bottomMenuHeight = 80.0;
-  final double playerBarHeight = 100.0; 
+  final double playerBarHeight = 100.0;
 
   @override
   void initState() {
@@ -182,9 +182,9 @@ class _MusicScreenState extends State<MusicScreen> {
                       _buildMenuButton(Icons.movie, "فیلم", () => widget.onTabChange(2)),
                       _buildMenuButton(Icons.school, "آموزش", () => widget.onTabChange(3)),
                       _buildMenuButton(Icons.music_note, "موزیک", () => widget.onTabChange(4), isActive: true),
-                      _buildMenuButton(Icons.info, "معرفی", () => widget.onTabChange(5)),
-                      _buildMenuButton(Icons.wb_sunny, "آب‌وهوا", () => widget.onTabChange(6)),
-                      _buildMenuButton(Icons.access_time_filled, "اوقات شرعی", () => widget.onTabChange(7)),
+                      _buildMenuButton(Icons.info, "معرفی بیمارستان", () => widget.onTabChange(5)),
+                      _buildMenuButton(Icons.access_time_filled, "اوقات شرعی", () => widget.onTabChange(6)),
+                      _buildMenuButton(Icons.local_hospital, "امکانات", () => widget.onTabChange(7)),
                     ],
                   ),
                 ),
@@ -327,7 +327,19 @@ class _MusicGridItemState extends State<MusicGridItem> {
       onTap: widget.onTap,
       child: FocusableActionDetector(
         autofocus: widget.autofocus,
-        onFocusChange: (f) => setState(() => _isFocused = f),
+        onFocusChange: (f) {
+          setState(() => _isFocused = f);
+          if (f) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) {
+                Scrollable.ensureVisible(context,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeInOut,
+                    alignment: 0.5);
+              }
+            });
+          }
+        },
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { widget.onTap(); return null; })},
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),

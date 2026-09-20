@@ -94,7 +94,7 @@ class _IntroductionScreenState extends State<IntroductionScreen> {
                           ),
                         ),
                       ),
-                      
+
                       // 2. باکس متن توضیحات
                       SliverPadding(
                         padding: const EdgeInsets.all(16.0),
@@ -153,7 +153,9 @@ class _IntroductionScreenState extends State<IntroductionScreen> {
                           ),
                           itemCount: videos.length,
                           itemBuilder: (context, index) {
-                            return MovieGridItem(movie: videos[index], autofocus: false);
+                            return MovieGridItem(
+                                movie: videos[index],
+                                autofocus: (index == 0));
                           },
                         ),
                       ),
@@ -178,9 +180,9 @@ class _IntroductionScreenState extends State<IntroductionScreen> {
                       _buildMenuButton(Icons.movie, "فیلم", () => widget.onTabChange(2)),
                       _buildMenuButton(Icons.school, "آموزش", () => widget.onTabChange(3)),
                       _buildMenuButton(Icons.music_note, "موزیک", () => widget.onTabChange(4)),
-                      // دکمه جدید برای این صفحه (ایندکس 5)
                       _buildMenuButton(Icons.info, "معرفی بیمارستان", () => widget.onTabChange(5), isActive: true), 
                       _buildMenuButton(Icons.access_time, "اوقات شرعی", () => widget.onTabChange(6)),
+                      _buildMenuButton(Icons.local_hospital, "امکانات", () => widget.onTabChange(7)),
                     ],
                   ),
                 ),
@@ -269,7 +271,19 @@ class _MovieGridItemState extends State<MovieGridItem> {
       onTap: () => _openVideoPlayer(context),
       child: FocusableActionDetector(
         autofocus: widget.autofocus,
-        onFocusChange: (f) => setState(() => _isFocused = f),
+        onFocusChange: (f) {
+          setState(() => _isFocused = f);
+          if (f) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) {
+                Scrollable.ensureVisible(context,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeInOut,
+                    alignment: 0.5);
+              }
+            });
+          }
+        },
         actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _openVideoPlayer(context); return null; })},
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
