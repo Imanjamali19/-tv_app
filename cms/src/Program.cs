@@ -76,13 +76,46 @@ JsonArray Section(JsonObject db, string key)
 string HashPw(string password, string saltHex) =>
     Convert.ToHexString(Rfc2898DeriveBytes.Pbkdf2(password, Convert.FromHexString(saltHex), 200_000, HashAlgorithmName.SHA256, 32));
 
-JsonObject LoadUser() => File.Exists(usersPath) ? JsonNode.Parse(File.ReadAllText(usersPath)).AsObject() : null;
+// فایل کاربران یک آرایه‌ی JSON است: [{ username, salt, hash, role }]
+// role یکی از "admin" (می‌تواند کاربر بسازد/حذف کند) یا "editor" (فقط محتوا) است.
+JsonArray LoadUsers()
+{
+    if (!File.Exists(usersPath)) return new JsonArray();
+    var node = JsonNode.Parse(File.ReadAllText(usersPath));
+    if (node is JsonArray arr) return arr;
+    // نسخه‌ی قبلی تک‌کاربره: تبدیل خودکار به کاربر مدیر در آرایه‌ی جدید
+    if (node is JsonObject old)
+    {
+        var migrated = new JsonArray { new JsonObject
+        {
+            ["username"] = (string)old["username"],
+            ["salt"] = (string)old["salt"],
+            ["hash"] = (string)old["hash"],
+            ["role"] = "admin",
+        } };
+        File.WriteAllText(usersPath, migrated.ToJsonString());
+        return migrated;
+    }
+    return new JsonArray();
+}
 
-void SaveUser(string user, string password)
+void SaveUsers(JsonArray users) => File.WriteAllText(usersPath, users.ToJsonString());
+
+JsonObject FindUser(JsonArray users, string username) => username == null ? null :
+    users.FirstOrDefault(u => string.Equals((string)u["username"], username, StringComparison.OrdinalIgnoreCase)) as JsonObject;
+
+string RoleOf(JsonArray users, string username) => (string)(FindUser(users, username)?["role"] ?? "editor");
+
+void AddUser(JsonArray users, string username, string password, string role)
 {
     var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-    var obj = new JsonObject { ["username"] = user, ["salt"] = salt, ["hash"] = HashPw(password, salt) };
-    File.WriteAllText(usersPath, obj.ToJsonString());
+    users.Add(new JsonObject { ["username"] = username, ["salt"] = salt, ["hash"] = HashPw(password, salt), ["role"] = role });
+}
+
+void SetPassword(JsonObject u, string password)
+{
+    var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    u["salt"] = salt; u["hash"] = HashPw(password, salt);
 }
 
 bool CheckPw(JsonObject u, string password) =>
@@ -123,17 +156,25 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-app.MapGet("/api/me", (HttpContext ctx) => Results.Json(new { user = CurrentUser(ctx), needs_setup = LoadUser() == null }));
+app.MapGet("/api/me", (HttpContext ctx) =>
+{
+    var users = LoadUsers();
+    var username = CurrentUser(ctx);
+    return Results.Json(new { user = username, role = username == null ? null : RoleOf(users, username), needs_setup = users.Count == 0 });
+});
 
+// اولین اجرا: اولین کاربر همیشه مدیر (admin) است.
 app.MapPost("/api/setup", async (HttpContext ctx) =>
 {
     var b = await Body(ctx.Request);
     var user = Str(b["username"]).Trim(); var pass = Str(b["password"]);
     lock (gate)
     {
-        if (LoadUser() != null) return Err(403, "قبلاً تنظیم شده است");
+        var users = LoadUsers();
+        if (users.Count > 0) return Err(403, "قبلاً تنظیم شده است");
         if (user == "" || pass.Length < 6) return Err(400, "نام کاربری لازم است و رمز حداقل ۶ کاراکتر");
-        SaveUser(user, pass);
+        AddUser(users, user, pass, "admin");
+        SaveUsers(users);
     }
     StartSession(ctx, user);
     return Results.Json(new { ok = true });
@@ -142,8 +183,9 @@ app.MapPost("/api/setup", async (HttpContext ctx) =>
 app.MapPost("/api/login", async (HttpContext ctx) =>
 {
     var b = await Body(ctx.Request);
-    var u = LoadUser();
-    if (u == null || Str(b["username"]) != (string)u["username"] || !CheckPw(u, Str(b["password"])))
+    var users = LoadUsers();
+    var u = FindUser(users, Str(b["username"]));
+    if (u == null || !CheckPw(u, Str(b["password"])))
     {
         await Task.Delay(1000);
         return Err(401, "نام کاربری یا رمز اشتباه است");
@@ -159,14 +201,89 @@ app.MapPost("/api/logout", (HttpContext ctx) =>
     return Results.Json(new { ok = true });
 });
 
+// تغییر رمز خودِ کاربر وارد‌شده (رمز فعلی لازم است).
 app.MapPost("/api/password", async (HttpContext ctx) =>
 {
     var b = await Body(ctx.Request);
-    var u = LoadUser();
-    if (!CheckPw(u, Str(b["old"]))) return Err(400, "رمز فعلی اشتباه است");
-    var np = Str(b["new"]);
-    if (np.Length < 6) return Err(400, "رمز جدید حداقل ۶ کاراکتر باشد");
-    lock (gate) SaveUser((string)u["username"], np);
+    var me = CurrentUser(ctx);
+    lock (gate)
+    {
+        var users = LoadUsers();
+        var u = FindUser(users, me);
+        if (!CheckPw(u, Str(b["old"]))) return Err(400, "رمز فعلی اشتباه است");
+        var np = Str(b["new"]);
+        if (np.Length < 6) return Err(400, "رمز جدید حداقل ۶ کاراکتر باشد");
+        SetPassword(u, np);
+        SaveUsers(users);
+    }
+    return Results.Json(new { ok = true });
+});
+
+// ---------------------------------------------------------------- مدیریت کاربران (فقط مدیر)
+
+app.MapGet("/api/users", (HttpContext ctx) =>
+{
+    var users = LoadUsers();
+    if (RoleOf(users, CurrentUser(ctx)) != "admin") return Err(403, "فقط مدیر به این بخش دسترسی دارد");
+    var res = new JsonArray();
+    foreach (var u in users) res.Add(new JsonObject { ["username"] = (string)u["username"], ["role"] = (string)(u["role"] ?? "editor") });
+    return Results.Text(res.ToJsonString(writeOpts), "application/json; charset=utf-8");
+});
+
+app.MapPost("/api/users", async (HttpContext ctx) =>
+{
+    var b = await Body(ctx.Request);
+    var me = CurrentUser(ctx);
+    lock (gate)
+    {
+        var users = LoadUsers();
+        if (RoleOf(users, me) != "admin") return Err(403, "فقط مدیر می‌تواند کاربر بسازد");
+        var username = Str(b["username"]).Trim();
+        var pass = Str(b["password"]);
+        var role = Str(b["role"]) == "admin" ? "admin" : "editor";
+        if (username == "" || pass.Length < 6) return Err(400, "نام کاربری لازم است و رمز حداقل ۶ کاراکتر");
+        if (FindUser(users, username) != null) return Err(400, "این نام کاربری قبلاً استفاده شده است");
+        AddUser(users, username, pass, role);
+        SaveUsers(users);
+    }
+    return Results.Json(new { ok = true });
+});
+
+app.MapPut("/api/users/{username}/password", async (string username, HttpContext ctx) =>
+{
+    var b = await Body(ctx.Request);
+    var me = CurrentUser(ctx);
+    lock (gate)
+    {
+        var users = LoadUsers();
+        if (RoleOf(users, me) != "admin") return Err(403, "فقط مدیر می‌تواند رمز دیگران را تغییر دهد");
+        var target = FindUser(users, username);
+        if (target == null) return Err(404, "کاربر پیدا نشد");
+        var np = Str(b["password"]);
+        if (np.Length < 6) return Err(400, "رمز جدید حداقل ۶ کاراکتر باشد");
+        SetPassword(target, np);
+        SaveUsers(users);
+    }
+    return Results.Json(new { ok = true });
+});
+
+app.MapDelete("/api/users/{username}", (string username, HttpContext ctx) =>
+{
+    var me = CurrentUser(ctx);
+    lock (gate)
+    {
+        var users = LoadUsers();
+        if (RoleOf(users, me) != "admin") return Err(403, "فقط مدیر می‌تواند کاربر حذف کند");
+        if (string.Equals(username, me, StringComparison.OrdinalIgnoreCase)) return Err(400, "نمی‌توانید حساب خودتان را حذف کنید");
+        var target = FindUser(users, username);
+        if (target == null) return Err(404, "کاربر پیدا نشد");
+        if ((string)target["role"] == "admin" && users.Count(u => (string)u["role"] == "admin") <= 1)
+            return Err(400, "باید حداقل یک مدیر باقی بماند");
+        users.Remove(target);
+        SaveUsers(users);
+        foreach (var kv in sessions.Where(kv => string.Equals(kv.Value.User, username, StringComparison.OrdinalIgnoreCase)).ToList())
+            sessions.TryRemove(kv.Key, out _);
+    }
     return Results.Json(new { ok = true });
 });
 
