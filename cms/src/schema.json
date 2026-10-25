@@ -34,7 +34,8 @@
         {"key": "artist", "label": "خواننده", "type": "text"},
         {"key": "coverUrl", "label": "کاور", "type": "image", "dir": "background"},
         {"key": "audioUrl", "label": "فایل صوتی", "type": "audio", "dir": "music/panel"}
-      ]
+      ],
+      "bulk": {"fileField": "audioUrl", "titleField": "title", "secondaryField": "artist", "coverField": "coverUrl"}
     },
     "channels": {
       "label": "شبکه‌های تلویزیون", "has_id": false, "thumb": "iconPath", "main": "name",
@@ -69,7 +70,9 @@
     {"key": "facilitiesBannerUrl", "label": "بنر امکانات", "type": "image", "dir": "background"},
     {"key": "tickerText", "label": "متن نوار خبری (بخش‌ها را با __ جدا کنید)", "type": "textarea"},
     {"key": "introductionText", "label": "متن معرفی", "type": "textarea"},
-    {"key": "facilitiesText", "label": "متن امکانات", "type": "textarea"}
+    {"key": "facilitiesText", "label": "متن امکانات", "type": "textarea"},
+    {"key": "appUpdateApkUrl", "label": "بروزرسانی برنامه: فایل APK نسخه‌ی جدید", "type": "apk", "dir": "apk"},
+    {"key": "appUpdateVersionCode", "label": "بروزرسانی برنامه: شماره‌ی نسخه (عدد بعد از + در pubspec.yaml؛ فقط وقتی از نسخه‌ی نصب‌شده بزرگ‌تر باشد اجرا می‌شود)", "type": "number"}
   ],
   "prayer": [
     {"key": "city_name", "label": "شهر", "type": "text"},
@@ -77,10 +80,11 @@
     {"key": "longitude", "label": "طول جغرافیایی", "type": "number"},
     {"key": "backgroundUrl", "label": "تصویر پس‌زمینه اذان", "type": "image", "dir": "background"}
   ],
-  "upload_dirs": ["root", "background", "background/menu", "movie", "animation", "ed", "about", "music/panel"],
+  "upload_dirs": ["root", "apk", "background", "background/menu", "movie", "animation", "ed", "about", "music/panel"],
   "upload_kinds": {
     "video": [".mp4", ".m4v", ".webm", ".mov", ".mkv"],
     "image": [".png", ".jpg", ".jpeg", ".webp", ".gif"],
-    "audio": [".mp3", ".m4a", ".aac", ".ogg", ".wav"]
+    "audio": [".mp3", ".m4a", ".aac", ".ogg", ".wav"],
+    "apk": [".apk"]
   }
 }
